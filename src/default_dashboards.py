@@ -1,4 +1,4 @@
-from engine.dashboard import Dashboard
+from engine.dashboard import ClockDashboard, Dashboard
 from engine.color import Colors, Color
 import resources
 
@@ -123,11 +123,13 @@ class TutorialDashboard(Dashboard):
         # --- 4. ADD TO DASHBOARD ---
         self.add_widget(main_layout)
 
-    def update(self, dt: float):
-        super().update(dt)
-        self.weather.update(dt)
+    def update(self, dt: float) -> bool:
+        weather_changed = self.weather.update(dt)
+        widgets_changed = super().update(dt)
+        return weather_changed or widgets_changed
 
 DEFAULT_DASHBOARDS = {
+    "Clock": ClockDashboard,
     "CyberPunk": build_cyberpunk_dashboard,
     "Tutorial Dashboard": TutorialDashboard
 }

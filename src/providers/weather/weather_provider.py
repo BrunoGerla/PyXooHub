@@ -79,19 +79,19 @@ class WeatherProvider:
             params = {
                 "latitude": loc.lat,
                 "longitude": loc.lon,
-                "current_weather": "true"
+                "current": "temperature_2m,weather_code,is_day",
             }
             resp = requests.get(url, params=params, timeout=10)
             resp.raise_for_status()
-            json_data = resp.json().get("current_weather", {})
+            json_data = resp.json().get("current", {})
 
             changed = False
             if isinstance(json_data, dict):
                 new_data = WeatherData(
-                    temperature=json_data.get("temperature", 0.0),
-                    weather_code=json_data.get("weathercode", 0),
+                    temperature=json_data.get("temperature_2m", 0.0),
+                    weather_code=json_data.get("weather_code", 0),
                     is_day=bool(json_data.get("is_day", 1)),
-                    weather_description=get_weather_description(json_data.get("weathercode", "UNKNOWN"))
+                    weather_description=get_weather_description(json_data.get("weather_code", "UNKNOWN"))
                 )
                 changed = new_data != self._data
                 self._data = new_data
