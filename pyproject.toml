@@ -18,6 +18,7 @@ dependencies = [
     "markupsafe==3.0.3",
     "pillow==10.4.0",
     "pixoo==0.9.2",
+    "psutil>=7.2,<8",
     "python-dotenv==1.2.1",
     "requests==2.32.5",
     "urllib3==2.6.3",
@@ -28,3 +29,6 @@ dependencies = [
 dev = [
     "ruff>=0.15.15",
 ]
+
+[project.optional-dependencies]
+razer = ["hidapi>=0.14,<0.16"]

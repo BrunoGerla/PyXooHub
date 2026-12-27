@@ -65,8 +65,11 @@ class PyXooEngine:
             return
 
         self.is_running = False
-        self.driver.close()
-        self._is_closed = True
+        try:
+            self.dashboard.close()
+        finally:
+            self.driver.close()
+            self._is_closed = True
 
         elapsed = self._elapsed_seconds()
         if elapsed > 0:

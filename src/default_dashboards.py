@@ -1,5 +1,8 @@
-from engine.dashboard import ClockDashboard, Dashboard
+from datetime import datetime
+
+from engine.dashboard import Dashboard
 from engine.color import Colors, Color
+from engine.theme import CATPPUCCIN, PHOSPHOR, Theme
 import resources
 
 # Widgets
@@ -7,46 +10,150 @@ from widgets.container import VerticalContainer, HorizontalContainer
 from widgets.text import TextWidget
 from widgets.datetime import DateTimeWidget
 from widgets.bar import BarWidget
-from widgets.blink import BlinkWidget
-from widgets.sparkline import SparklineWidget
 from widgets.spacer import Spacer
 from widgets.gap import Gap
 
 from utils.geo import LocationProvider
 from providers.weather.weather_provider import WeatherProvider
 
-def build_cyberpunk_dashboard() -> Dashboard:
-    """
-    A Cyberpunk-themed 'System Monitor' default dashboard.
-    Static version (no animation tags).
-    """
-    bg_color = Color(10, 15, 30)
-    
-    # --- WIDGET DEFINITIONS ---
-    header_label = TextWidget(text="SYS.RDY", x=2, y=2, font=resources.small_font, color=Colors.CYAN)
-    heartbeat = BlinkWidget(x=59, y=2, width=3, height=3, color=Colors.GREEN, interval=0.5, name="Heartbeat")
-    
-    header_line = BarWidget(x=0, y=9, width=64, height=1, percentage=1.0, color=Colors.CYAN, outline=False)
+class CyberpunkDashboard(Dashboard):
+    """Clock, compact peripheral gauges, and CPU/RAM/GPU system status."""
 
-    clock_widget = DateTimeWidget(x=12, y=20, font=resources.medium_01, color=Colors.WHITE, format="%H:%M")
-    
-    seconds_widget = DateTimeWidget(x=26, y=30, font=resources.small_font, color=Color(150, 150, 150), format=":%S")
+    def __init__(self, theme: Theme = PHOSPHOR):
+        from providers.mouse_battery.razer_hid import RazerHidProvider
+        from providers.system_monitor import SystemMonitorProvider
 
-    # Static visual bars
-    left_bar = BarWidget(x=2, y=15, width=3, height=40, percentage=0.75, color=Colors.MAGENTA, outline=True, outline_color=Color(50, 50, 50))
+        super().__init__(theme=theme)
+        self.system_colors = {
+            None: self.theme.secondary,
+            0: self.theme.accent,
+            1: self.theme.warning,
+            2: self.theme.critical,
+        }
+        self.location = LocationProvider()
+        self.weather = WeatherProvider(self.location)
+        self.mouse = RazerHidProvider()
+        self.system = SystemMonitorProvider()
+        self.system_header = TextWidget(
+            data_source=lambda: self.system.status, x=2, y=2,
+            font=resources.small_font, color=self.theme.secondary, name="SystemStatus",
+        )
+        self.add_widget(self.system_header)
+        self.add_widget(BarWidget(x=0, y=9, width=64, height=1,
+                                 percentage=1, color=self.theme.divider, outline=False))
+        self.clock_box = HorizontalContainer(
+            y=20, spacing=1, align="bottom", name="ClockBox",
+            children=[
+                DateTimeWidget(font=resources.medium_01, color=self.theme.primary,
+                               format="%H:%M", name="ClockTime"),
+                DateTimeWidget(font=resources.small_font, color=self.theme.secondary,
+                               format=":%S", name="ClockSeconds"),
+            ],
+        )
+        self.clock_date = TextWidget(
+            font=resources.small_font, color=self.theme.secondary,
+            data_source=lambda: datetime.now().strftime("%d %b").upper(),
+            name="ClockDate",
+        )
+        self._position_clock()
+        self.add_widget(self.clock_box)
+        self.add_widget(self.clock_date)
+        self.temperature_bar = BarWidget(
+            x=2, y=15, width=5, height=29, color=self.theme.accent,
+            outline=True, outline_color=self.theme.outline,
+            data_source=lambda: self.weather.temperature / 40,
+            name="TemperatureBar",
+        )
+        self.battery_bar = BarWidget(
+            x=57, y=15, width=5, height=29, color=self.theme.accent,
+            outline=True, outline_color=self.theme.outline,
+            data_source=lambda: self.mouse.battery_percentage if self.mouse.is_available else 0,
+            name="BatteryBar",
+        )
+        self.add_widget(self.temperature_bar)
+        self.add_widget(self.battery_bar)
+        self.add_widget(TextWidget(
+            x=10, y=39, font=resources.small_font, color=self.theme.accent,
+            data_source=lambda: f"{self.weather.temperature:.0f}°C", name="TemperatureValue",
+        ))
+        self.battery_text = TextWidget(
+            y=39, font=resources.small_font, color=self.theme.accent,
+            data_source=lambda: f"{self.mouse.battery_percentage * 100:.0f}%"
+            if self.mouse.is_available else "--%", name="BatteryValue",
+        )
+        self.battery_text.x = 54 - self.battery_text.width
+        self.add_widget(self.battery_text)
+        self.add_widget(BarWidget(
+            x=2, y=46, width=60, height=1, percentage=1, outline=False,
+            color=self.theme.divider, name="SystemDivider",
+        ))
+        self.system_bars = {}
+        self.system_labels = {}
+        self._system_label_elapsed = 0.0
+        for metric, x in zip(('cpu', 'ram', 'gpu'), (2, 23, 44)):
+            label = TextWidget(text=metric.upper(), y=50, font=resources.small_font,
+                               color=self.system_colors[None], name=f"{metric.upper()}Label")
+            label.x = x + (18 - label.width) // 2
+            bar = BarWidget(x=x, y=58, width=18, height=4, percentage=0,
+                            color=self.system_colors[None], outline=True,
+                            outline_color=self.theme.outline, name=f"{metric.upper()}Bar")
+            self.system_bars[metric] = bar
+            self.system_labels[metric] = label
+            self.add_widget(label)
+            self.add_widget(bar)
 
-    right_bar = BarWidget(x=59, y=15, width=3, height=40, percentage=1.0, color=Colors.GREEN, outline=True, outline_color=Color(50, 50, 50))
+    def _position_clock(self):
+        self.clock_box.x = (64 - self.clock_box.width) // 2
+        self.clock_box.reposition()
+        self.clock_date.y = self.clock_box.y + self.clock_box.height + 2
+        self.clock_date.x = (64 - self.clock_date.width) // 2
 
-    footer_text = TextWidget(text="NO DATA", x=18, y=56, font=resources.small_font, color=Colors.RED)
-    signal_line = SparklineWidget(x=42, y=56, width=18, height=5, color=Colors.CYAN, interval=0.2, name="SignalLine")
+    def update(self, dt: float) -> bool:
+        weather_changed = self.weather.update(dt)
+        mouse_changed = self.mouse.update(dt)
+        system_changed = self.system.update(dt)
+        self._system_label_elapsed = min(3, self._system_label_elapsed + max(0, dt))
+        show_names = self._system_label_elapsed < 3
+        labels_changed = False
+        for metric, bar in self.system_bars.items():
+            value = getattr(self.system.sample, metric)
+            color = self.system_colors[self.system.states[metric].level]
+            bar.default_color = color
+            bar.set_percentage(value if value is not None else 0)
+            label = self.system_labels[metric]
+            text = metric.upper() if show_names else (
+                f"{value * 100:.0f}%" if value is not None else "--%"
+            )
+            if label.text != text:
+                label.text = text
+                label.mark_dirty()
+                labels_changed = True
+            label.x = bar.x + (bar.width - label.width) // 2
+            label.current_color = color
+        status_color = {
+            'SYS.OK': self.theme.accent,
+            'SYS.BUSY': self.system_colors[1],
+            'SYS.HIGH': self.system_colors[2],
+        }.get(self.system.status, self.system_colors[None])
+        self.system_header.current_color = status_color
+        if self.system_header.text != self.system.status:
+            self.system_header.text = self.system.status
+            self.system_header.mark_dirty()
+        widgets_changed = super().update(dt)
+        self._position_clock()
+        self.battery_text.x = 54 - self.battery_text.width
+        return weather_changed or mouse_changed or system_changed or labels_changed or widgets_changed
 
-    widgets = [header_label, heartbeat, header_line, clock_widget, seconds_widget, left_bar, right_bar, footer_text, signal_line]
+    def close(self):
+        try:
+            self.system.close()
+        finally:
+            self.mouse.close()
 
-    # --- DASHBOARD CREATION ---
-    return Dashboard(
-        background_color=bg_color,
-        widgets=widgets
-    )
+
+def build_cyberpunk_dashboard(theme: Theme = CATPPUCCIN) -> Dashboard:
+    return CyberpunkDashboard(theme=theme)
+
 
 class TutorialDashboard(Dashboard):
     """
@@ -62,9 +169,9 @@ class TutorialDashboard(Dashboard):
     TEMP_COLOR     = Colors.YELLOW
     FOOTER_TEXT    = Color(100, 100, 100) # Dim grey for footer text
 
-    def __init__(self):
+    def __init__(self, theme: Theme | None = None):
         # Apply background color from palette
-        super().__init__(background_color=self.BG_COLOR)
+        super().__init__(background_color=self.BG_COLOR if theme is None else None, theme=theme)
 
         # --- 1. INITIALIZE PROVIDERS ---
         self.location = LocationProvider()
@@ -72,19 +179,19 @@ class TutorialDashboard(Dashboard):
 
         # --- 2. CREATE WIDGETS ---
         # Header & Main Data
-        self.header_label = TextWidget(text="PYXOOHUB", color=self.HEADER_COLOR, name="HeaderText")
-        self.clock = DateTimeWidget(format="%H:%M", font=resources.medium_01, color=self.CLOCK_COLOR, name="Clock")
-        self.temp_label = TextWidget(data_source=lambda: f"{self.weather.temperature:.1f}°C", color=self.TEMP_COLOR, name="Temp")
+        self.header_label = TextWidget(text="PYXOOHUB", color=theme.accent if theme else self.HEADER_COLOR, name="HeaderText")
+        self.clock = DateTimeWidget(format="%H:%M", font=resources.medium_01, color=theme.primary if theme else self.CLOCK_COLOR, name="Clock")
+        self.temp_label = TextWidget(data_source=lambda: f"{self.weather.temperature:.1f}°C", color=theme.accent if theme else self.TEMP_COLOR, name="Temp")
         
         # Footer Widgets (Showcasing the BarWidget!)
-        self.footer_label = TextWidget(text="SYS", color=self.FOOTER_TEXT, name="FooterLabel")
+        self.footer_label = TextWidget(text="SYS", color=theme.secondary if theme else self.FOOTER_TEXT, name="FooterLabel")
         self.sys_bar = BarWidget(
             width=39, 
             height=5, 
             percentage=0.65,      # Static for the tutorial, but could be tied to a data_source!
-            color=Colors.GREEN, 
+            color=theme.accent if theme else Colors.GREEN,
             outline=True, 
-            outline_color=Color(50, 50, 50),
+            outline_color=theme.outline if theme else Color(50, 50, 50),
             name="SysBar"
         )
 
@@ -92,7 +199,7 @@ class TutorialDashboard(Dashboard):
         
         # Top Header Bar
         header_bar = HorizontalContainer(
-            width=64, height=11, color=self.HEADER_BG, align="center",
+            width=64, height=11, color=theme.divider if theme else self.HEADER_BG, align="center",
             children=[Spacer(), self.header_label, Spacer()], name="HeaderBar"
         )
 
@@ -128,8 +235,52 @@ class TutorialDashboard(Dashboard):
         widgets_changed = super().update(dt)
         return weather_changed or widgets_changed
 
+class DailyGlanceDashboard(Dashboard):
+    """Time, date, local temperature, and progress through the local day."""
+
+    BACKGROUND = Color(5, 9, 18)
+    TIME_COLOR = Color(245, 248, 255)
+    DATE_COLOR = Color(125, 145, 170)
+    ACCENT_COLOR = Color(82, 210, 255)
+
+    def __init__(self, theme: Theme | None = None):
+        super().__init__(background_color=self.BACKGROUND if theme is None else None, theme=theme)
+        self.location = LocationProvider()
+        self.weather = WeatherProvider(self.location)
+        self.add_widget(DateTimeWidget(
+            x=4, y=8, format="%H:%M", font=resources.medium_01,
+            color=theme.primary if theme else self.TIME_COLOR, name="Time",
+        ))
+        self.add_widget(DateTimeWidget(
+            x=4, y=23, format="%d-%m-%Y", font=resources.small_font,
+            color=theme.secondary if theme else self.DATE_COLOR, name="Date",
+        ))
+        self.add_widget(TextWidget(
+            x=4, y=37, data_source=lambda: f"{self.weather.temperature:.0f}°C",
+            font=resources.small_font, color=theme.accent if theme else self.ACCENT_COLOR,
+            name="LocalTemperature",
+        ))
+        self.add_widget(BarWidget(
+            x=4, y=57, width=56, height=3, outline=False,
+            color=theme.accent if theme else self.ACCENT_COLOR, data_source=self.day_progress,
+            name="DayProgress",
+        ))
+
+    @staticmethod
+    def day_progress():
+        from datetime import datetime
+
+        now = datetime.now()
+        return (now.hour * 3600 + now.minute * 60 + now.second) / 86400
+
+    def update(self, dt: float) -> bool:
+        weather_changed = self.weather.update(dt)
+        widgets_changed = super().update(dt)
+        return weather_changed or widgets_changed
+
+
 DEFAULT_DASHBOARDS = {
-    "Clock": ClockDashboard,
+    "Daily Glance": DailyGlanceDashboard,
     "CyberPunk": build_cyberpunk_dashboard,
     "Tutorial Dashboard": TutorialDashboard
 }
