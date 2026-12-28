@@ -72,6 +72,25 @@ Protocol references: [RazeCLI](https://github.com/compilererrors/RazeCLI) and
 [OpenRazer](https://github.com/openrazer/openrazer). This implementation sends
 only battery and charging queries; it does not change mouse settings.
 
+## Harvest timer on CyberPunk
+
+Create a [Harvest personal access token](https://id.getharvest.com/developers)
+and add it and the corresponding account ID to your local `.env`:
+
+```dotenv
+HARVEST_ACCOUNT_ID=your_account_id
+HARVEST_ACCESS_TOKEN=your_personal_access_token
+```
+
+Restart PyXooHub and select CyberPunk. The top-right dot blinks red while your
+timer is running and disappears when Harvest confirms it has stopped. A steady
+amber dot means Harvest status is unavailable. The dashboard reads your timer
+in the background about every 10 seconds, including timers left on overnight.
+
+Set `HARVEST_BLINK_AFTER_MINUTES=90` for a steady red dot that starts blinking
+after 90 minutes. If Harvest omits the start timestamp, the delay starts when
+PyXooHub first sees that timer. The default of `0` blinks immediately.
+
 ## CyberPunk system footer
 
 CyberPunk shows CPU, RAM, and GPU bars from left to right. Labels show metric

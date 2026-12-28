@@ -1,5 +1,6 @@
 from datetime import datetime
 
+import config
 from engine.dashboard import Dashboard
 from engine.color import Colors, Color
 from engine.theme import CATPPUCCIN, PHOSPHOR, Theme
@@ -12,8 +13,10 @@ from widgets.datetime import DateTimeWidget
 from widgets.bar import BarWidget
 from widgets.spacer import Spacer
 from widgets.gap import Gap
+from widgets.harvest_timer import HarvestTimerWidget
 
 from utils.geo import LocationProvider
+from providers.harvest import HarvestClient, HarvestTimerProvider
 from providers.weather.weather_provider import WeatherProvider
 
 class CyberpunkDashboard(Dashboard):
@@ -39,6 +42,13 @@ class CyberpunkDashboard(Dashboard):
             font=resources.small_font, color=self.theme.secondary, name="SystemStatus",
         )
         self.add_widget(self.system_header)
+        self.harvest = None
+        if config.HARVEST_ACCOUNT_ID and config.HARVEST_ACCESS_TOKEN:
+            client = HarvestClient(config.HARVEST_ACCOUNT_ID, config.HARVEST_ACCESS_TOKEN)
+            self.harvest = HarvestTimerProvider(client)
+            self.add_widget(HarvestTimerWidget(
+                self.harvest, blink_after_seconds=config.HARVEST_BLINK_AFTER_MINUTES * 60,
+            ))
         self.add_widget(BarWidget(x=0, y=9, width=64, height=1,
                                  percentage=1, color=self.theme.divider, outline=False))
         self.clock_box = HorizontalContainer(
@@ -112,6 +122,8 @@ class CyberpunkDashboard(Dashboard):
         weather_changed = self.weather.update(dt)
         mouse_changed = self.mouse.update(dt)
         system_changed = self.system.update(dt)
+        if self.harvest is not None:
+            self.harvest.update(dt)
         self._system_label_elapsed = min(3, self._system_label_elapsed + max(0, dt))
         show_names = self._system_label_elapsed < 3
         labels_changed = False
@@ -145,6 +157,8 @@ class CyberpunkDashboard(Dashboard):
         return weather_changed or mouse_changed or system_changed or labels_changed or widgets_changed
 
     def close(self):
+        if self.harvest is not None:
+            self.harvest.close()
         try:
             self.system.close()
         finally:

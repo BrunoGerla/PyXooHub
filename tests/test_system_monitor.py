@@ -86,8 +86,10 @@ class SystemMonitorTests(unittest.TestCase):
 
 class CyberpunkLayoutTests(unittest.TestCase):
     def test_footer_layout_states_and_cleanup(self):
-        with patch('utils.geo.LocationProvider'), patch(
-            'providers.weather.weather_provider.WeatherProvider',
+        with patch('config.HARVEST_ACCOUNT_ID', ''), patch(
+            'default_dashboards.LocationProvider',
+        ), patch(
+            'default_dashboards.WeatherProvider',
             return_value=SimpleNamespace(temperature=-12, update=lambda dt: False)
         ), patch('providers.mouse_battery.razer_hid.RazerHidProvider') as factory:
             mouse = factory.return_value
