@@ -11,6 +11,7 @@ dependencies = [
     "click==8.3.1",
     "colorama==0.4.6",
     "flask==3.0.3",
+    "hidapi>=0.14,<0.16",
     "idna==3.11",
     "itsdangerous==2.2.0",
     "jinja2==3.1.6",
@@ -28,6 +29,3 @@ dependencies = [
 dev = [
     "ruff>=0.15.15",
 ]
-
-[project.optional-dependencies]
-razer = ["hidapi>=0.14,<0.16"]

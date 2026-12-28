@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 
 [[package]]
@@ -347,6 +347,7 @@ dependencies = [
     { name = "click" },
     { name = "colorama" },
     { name = "flask" },
+    { name = "hidapi" },
     { name = "idna" },
     { name = "itsdangerous" },
     { name = "jinja2" },
@@ -358,11 +359,6 @@ dependencies = [
     { name = "requests" },
     { name = "urllib3" },
     { name = "werkzeug" },
-]
-
-[package.optional-dependencies]
-razer = [
-    { name = "hidapi" },
 ]
 
 [package.dev-dependencies]
@@ -378,7 +374,7 @@ requires-dist = [
     { name = "click", specifier = "==8.3.1" },
     { name = "colorama", specifier = "==0.4.6" },
     { name = "flask", specifier = "==3.0.3" },
-    { name = "hidapi", marker = "extra == 'razer'", specifier = ">=0.14,<0.16" },
+    { name = "hidapi", specifier = ">=0.14,<0.16" },
     { name = "idna", specifier = "==3.11" },
     { name = "itsdangerous", specifier = "==2.2.0" },
     { name = "jinja2", specifier = "==3.1.6" },
@@ -391,7 +387,6 @@ requires-dist = [
     { name = "urllib3", specifier = "==2.6.3" },
     { name = "werkzeug", specifier = "==3.1.5" },
 ]
-provides-extras = ["razer"]
 
 [package.metadata.requires-dev]
 dev = [{ name = "ruff", specifier = ">=0.15.15" }]
