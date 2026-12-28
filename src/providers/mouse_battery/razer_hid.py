@@ -17,7 +17,7 @@ def interfaces():
     try:
         import hid
     except ImportError as exc:
-        raise RuntimeError('Install HID support with: uv sync --extra razer') from exc
+        raise RuntimeError('Install project dependencies with: uv sync') from exc
     return hid, sorted(hid.enumerate(VID, PID),
                        key=lambda item: item.get('interface_number') != 0)
 

@@ -46,14 +46,14 @@ This project will turn the Pixoo into a smart dashboard.
 
 ## Razer battery on macOS
 
-The optional battery provider supports the DeathAdder V2 Pro dongle
-(`1532:007D`) without Synapse. Install with `uv sync --extra razer`.
+The battery provider supports the DeathAdder V2 Pro dongle
+(`1532:007D`) without Synapse. Install project dependencies with `uv sync`.
 
 From the project directory:
 
 ```sh
-PYTHONPATH=src uv run --extra razer python -m providers.mouse_battery.razer_hid --list
-PYTHONPATH=src uv run --extra razer python -m providers.mouse_battery.razer_hid --json
+PYTHONPATH=src uv run python -m providers.mouse_battery.razer_hid --list
+PYTHONPATH=src uv run python -m providers.mouse_battery.razer_hid --json
 ```
 
 The diagnostic does not use the Pixoo or require `.env`. Exit code 0 means a
