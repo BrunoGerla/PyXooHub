@@ -14,9 +14,10 @@ class ThemeTests(unittest.TestCase):
     def setUp(self):
         stack = ExitStack()
         self.addCleanup(stack.close)
-        stack.enter_context(patch('utils.geo.LocationProvider'))
+        stack.enter_context(patch('config.HARVEST_ACCOUNT_ID', ''))
+        stack.enter_context(patch('default_dashboards.LocationProvider'))
         stack.enter_context(patch(
-            'providers.weather.weather_provider.WeatherProvider',
+            'default_dashboards.WeatherProvider',
             return_value=SimpleNamespace(temperature=20, update=lambda dt: False),
         ))
         mouse = stack.enter_context(patch('providers.mouse_battery.razer_hid.RazerHidProvider'))
